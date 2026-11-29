@@ -1447,3 +1447,26 @@ option:checked {
     background-color: white;
     color: #0f62fe;
 }
+
+.btnClear {
+    background-color: white;
+    color: #575859;
+    border-radius: 5px;
+    width: 180px;
+    height: 40px;
+    bottom: 68px;
+    padding-left: 20px;
+    padding-right: 10px;
+    position: absolute;
+    right: 250px;
+    border: 1px solid #dfe5ed;
+
+    transition: 0.4s;
+    font-weight: bold;
+}
+
+.btnClear:hover, 
+.btnClear:focus {
+    background-color: #575859;
+    color: white;
+}

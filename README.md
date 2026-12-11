@@ -77,8 +77,6 @@ MedTrack/
 └── README.md
 ```
 
-> **Design note:** the brief asks for the REST queries to be written in `server.js`, so every endpoint (Subtasks 1.5 – 1.11 and the supporting routes) is defined there. Shared helpers (`parseDate`, `exactInsensitive`, `isBlank`, `isNumeric`) live in `backend/config/conversion-helper.js`.
-
 ---
 
 ## Tech Stack

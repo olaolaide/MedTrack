@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {AlertCircle, CheckCircle2, UserPlus} from 'lucide-react';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import {
     DEPARTMENTS,
     GENDERS,
@@ -7,7 +8,15 @@ import {
     UK_CITIES,
     formatCurrencyGBP,
 } from '../utils/helper.js';
+import {validatePatientForm} from '../utils/validation.js';
 import {addPatient, getNextPatientId} from '../services/patientService.js';
+
+// Local (not UTC) calendar date, so the default is correct just after midnight BST
+const todayLocal = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 const createDefaultForm = () => ({
     PatientID: '',
@@ -16,7 +25,7 @@ const createDefaultForm = () => ({
     Gender: 'Male',
     City: 'London',
     Department: 'Cardiology',
-    AdmissionDate: new Date().toISOString().slice(0, 10),
+    AdmissionDate: todayLocal(),
     Diagnosis: '',
     DoctorAssigned: '',
     Status: 'Admitted',
@@ -27,6 +36,7 @@ const createDefaultForm = () => ({
 /**
  * Subtask 2.1: Form component for adding a new patient record (all 12 fields)
  * via Axios POST /api/patients (Subtask 1.5).
+ * The validated payload is held in `pendingPayload` until the user confirms.
  */
 export default function AddPatientPage() {
     const [form, setForm] = useState(createDefaultForm);
@@ -34,6 +44,7 @@ export default function AddPatientPage() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [createdRecord, setCreatedRecord] = useState(null);
+    const [pendingPayload, setPendingPayload] = useState(null);
 
     const refreshSuggestedId = async () => {
         try {
@@ -53,44 +64,21 @@ export default function AddPatientPage() {
         setError(null);
     };
 
-    const handleSubmit = async (e) => {
+    // Step 1: validate, then ask for confirmation
+    const handleSubmit = (e) => {
         e.preventDefault();
         setError(null);
         setCreatedRecord(null);
 
-        if (
-            !form.PatientName.trim() ||
-            !form.City.trim() ||
-            !form.Department.trim() ||
-            !form.AdmissionDate.trim() ||
-            !form.Diagnosis.trim() ||
-            !form.DoctorAssigned.trim()
-        ) {
-            setError('Please complete all required patient record fields.');
+        const check = validatePatientForm(form);
+        if (check.error) {
+            setError(check.error);
             return;
         }
 
-        const age = Number(form.Age);
-        const lengthOfStay = Number(form.LengthOfStay);
-        const treatmentCost = Number(form.TreatmentCost);
-
-        if (Number.isNaN(age) || age < 0 || age > 120) {
-            setError('Age must be a valid number between 0 and 120.');
-            return;
-        }
-        if (Number.isNaN(lengthOfStay) || lengthOfStay < 0) {
-            setError('Length of stay must be 0 or greater.');
-            return;
-        }
-        if (Number.isNaN(treatmentCost) || treatmentCost < 0) {
-            setError('Treatment cost must be 0 or greater.');
-            return;
-        }
-
-        const payload = {
+        setPendingPayload({
             ...(form.PatientID.trim() ? {PatientID: form.PatientID.trim()} : {}),
             PatientName: form.PatientName.trim(),
-            Age: age,
             Gender: form.Gender,
             City: form.City.trim(),
             Department: form.Department,
@@ -98,13 +86,17 @@ export default function AddPatientPage() {
             Diagnosis: form.Diagnosis.trim(),
             DoctorAssigned: form.DoctorAssigned.trim(),
             Status: form.Status,
-            LengthOfStay: lengthOfStay,
-            TreatmentCost: treatmentCost,
-        };
+            ...check.values, // Age, LengthOfStay, TreatmentCost as validated numbers
+        });
+    };
+
+    // Step 2: user confirmed, send the request
+    const handleConfirmAdd = async () => {
+        if (!pendingPayload) return;
 
         try {
             setSubmitting(true);
-            const saved = await addPatient(payload);
+            const saved = await addPatient(pendingPayload);
             setCreatedRecord(saved);
             setForm(createDefaultForm());
             void refreshSuggestedId();
@@ -116,8 +108,35 @@ export default function AddPatientPage() {
             );
         } finally {
             setSubmitting(false);
+            setPendingPayload(null);
         }
     };
+
+    const handleCancelAdd = () => {
+        if (!submitting) setPendingPayload(null);
+    };
+
+    const confirmDetails = pendingPayload
+        ? [
+            {label: 'Patient', value: pendingPayload.PatientName},
+            {
+                label: 'Patient ID',
+                value:
+                    pendingPayload.PatientID ??
+                    (suggestedId
+                        ? `Auto-generated (next: ${suggestedId})`
+                        : 'Auto-generated'),
+            },
+            {label: 'Department', value: pendingPayload.Department},
+            {label: 'City', value: pendingPayload.City},
+            {label: 'Admission date', value: pendingPayload.AdmissionDate},
+            {label: 'Status', value: pendingPayload.Status},
+            {
+                label: 'Treatment cost',
+                value: formatCurrencyGBP(pendingPayload.TreatmentCost),
+            },
+        ]
+        : [];
 
     return (
         <div className="page-stack page-stack-narrow">
@@ -146,18 +165,19 @@ export default function AddPatientPage() {
                     <div className="alert-content">
                         <CheckCircle2 size={16} className="alert-icon" aria-hidden="true"/>
                         <span>
-              Added <strong>{createdRecord.PatientName}</strong> with Patient ID{' '}
+                            Added <strong>{createdRecord.PatientName}</strong> with Patient ID{' '}
                             <strong className="font-mono-num">
-                {createdRecord.PatientID}
-              </strong>{' '}
+                                {createdRecord.PatientID}
+                            </strong>{' '}
                             to {createdRecord.Department} (
                             {formatCurrencyGBP(createdRecord.TreatmentCost)}).
-            </span>
+                        </span>
                     </div>
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="form-card">
+            {/* noValidate: let validatePatientForm show our alert instead of browser tooltips */}
+            <form onSubmit={handleSubmit} noValidate className="form-card">
                 <div className="form-grid">
                     <div className="form-field">
                         <label htmlFor="add-patient-id">Patient ID (optional)</label>
@@ -356,6 +376,19 @@ export default function AddPatientPage() {
                     </button>
                 </div>
             </form>
+
+            <ConfirmDialog
+                open={pendingPayload !== null}
+                variant="primary"
+                title="Add this patient record?"
+                message="A new admission record will be saved to the PatientData collection."
+                details={confirmDetails}
+                confirmLabel="Add record"
+                loadingLabel="Saving..."
+                loading={submitting}
+                onConfirm={handleConfirmAdd}
+                onCancel={handleCancelAdd}
+            />
         </div>
     );
 }

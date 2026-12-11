@@ -3,36 +3,20 @@ import cors from 'cors';
 import helmet from 'helmet';
 import env from './config/env.js';
 import {connectDB, disconnectDB} from './config/database.js';
-import patientRoutes from './routes/PatientRoutes.js';
+import patientRoutes from './routes/patientRoutes.js';
 
 const app = express();
 
 app.disable('x-powered-by');
 
 // Middleware
-app.use(helmet())
-const allowedOrigins = [
-    env.CORS_ORIGIN,
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-];
-
-app.use(helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
-}));
-
 app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error(`CORS blocked: ${origin}`));
-        }
-    },
+    origin: env.CORS_ORIGIN,
+    credentials: true
 }));
-
 
 app.use(express.json());
+app.use(helmet());
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -53,7 +53,7 @@ export const PATIENT_STATUSES = [
     'Discharged',
 ];
 
-export const GENDERS = ['Male', 'Female', 'Other'];
+export const GENDERS = ['Male', 'Female'];
 
 export function getDepartmentColor(department) {
     return DEPARTMENT_COLORS[department] || '#526176';

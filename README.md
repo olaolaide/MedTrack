@@ -6,70 +6,86 @@
 
 ## System Architecture
 
+![MedTrack system architecture](docs/architecture.png)
+
+### Data flow
+
+1. **Frontend (React + Vite).** The user interacts with React page components (forms, tables, charts). Vite provides the build tooling and dev server.
+2. **HTTP client (Axios).** Components never call the API directly. They go through `frontend/src/services/patientService.js`, which wraps every REST endpoint in an Axios call.
+3. **Backend (Node.js + Express).** `backend/server.js` receives each request. `helmet` and `cors` are applied first, then `express.json()` parses the body. The route handler validates input and runs the Mongoose query.
+4. **ODM (Mongoose).** `backend/models/Patient.js` defines the schema and validation rules (required, min, enum). All queries go through the `Patient` model.
+5. **Database (MongoDB).** Records live in the `PatientData` collection, seeded from `UKHospitalData.csv`.
+6. **Response.** The API returns JSON in a consistent `{ success, message?, data }` shape, and the frontend renders it.
+
+### Repository layout
+
 ```text
-medtrack/
+MedTrack/
 ├── backend/
 │   ├── config/
-│   │   ├── conversion-helper.js   # Date parsing helper (DD/MM/YYYY & YYYY-MM-DD)
+│   │   ├── conversion-helper.js   # parseDate (DD/MM/YYYY & YYYY-MM-DD → UTC Date) + input helpers
 │   │   ├── database.js            # Subtask 1.3: MongoDB/Atlas connection importing Patient model
 │   │   └── env.js                 # Environment variable configuration
-│   ├── controllers/
-│   │   └── patientController.js   # Subtasks 1.5–1.11 business logic & Mongoose queries
 │   ├── data/
 │   │   ├── seed.js                # CLI importer script (npm run seed)
 │   │   ├── seedHelper.js          # Subtask 1.1: CSV parser & PatientData collection reset
-│   │   └── UKHospitalData.csv     # Coursework dataset (place provided CSV here)
+│   │   └── UKHospitalData.csv     # Coursework dataset
 │   ├── models/
-│   │   └── Patient.js             # Subtask 1.1 & 1.2: Mongoose Schema & PatientData model
-│   ├── routes/
-│   │   └── patientRoutes.js       # Express REST API router
+│   │   └── Patient.js             # Subtasks 1.1 & 1.2: Mongoose Schema & PatientData model
 │   ├── tests/
 │   │   └── smoke.test.js          # Automated endpoint smoke tests
 │   ├── .env.example               # Backend environment template
 │   ├── package.json
-│   └── server.js                  # Subtask 1.4: Express server entry point
+│   └── server.js                  # Subtask 1.4: Express server + all REST routes (1.5 – 1.11)
 │
-├── src/
-│   ├── components/
-│   │   ├── EmptyState.jsx
-│   │   ├── ErrorState.jsx
-│   │   ├── InsightCard.jsx
-│   │   ├── Layout.jsx             # Sidebar & responsive navigation shell
-│   │   ├── LoadingState.jsx
-│   │   ├── OverviewCharts.jsx     # Recharts donut & department comparison charts
-│   │   ├── PatientTable.jsx       # 12-column patient records table
-│   │   └── StatCard.jsx
-│   ├── pages/
-│   │   ├── OverviewPage.jsx       # Hospital KPIs, charts & clinical insights
-│   │   ├── AddPatientPage.jsx     # Subtask 2.1: Add patient form (all 12 fields)
-│   │   ├── UpdatePatientPage.jsx  # Subtask 2.2: Lookup & update by PatientID
-│   │   ├── DeptStatsPage.jsx      # Subtask 2.3: Department total cost & average stay
-│   │   ├── DeletePatientsPage.jsx # Subtask 2.4: Delete by City & Status with preview
-│   │   ├── LongStayPage.jsx       # Subtask 2.5: Top 10 records with LengthOfStay > X
-│   │   ├── AvgCostPage.jsx        # Subtask 2.6: Department records where avg cost > X
-│   │   └── SummaryPage.jsx        # Subtask 2.7: Tabular summary across all departments
-│   ├── services/
-│   │   └── patientService.js      # Axios REST API client
-│   ├── utils/
-│   │   ├── departmentAnalytics.js # Client-side summary normalization & rankings
-│   │   └── helper.js              # Currency, date, number formatters & lookup lists
-│   ├── App.jsx                    # Subtask 2.8: React Router application
-│   ├── index.css                  # Plain vanilla CSS stylesheet
-│   └── main.jsx                   # React DOM entry point
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── EmptyState.jsx
+│   │   │   ├── ErrorState.jsx
+│   │   │   ├── InsightCard.jsx
+│   │   │   ├── Layout.jsx             # Sidebar & responsive navigation shell
+│   │   │   ├── LoadingState.jsx
+│   │   │   ├── OverviewCharts.jsx     # Recharts donut & department comparison charts
+│   │   │   ├── PatientTable.jsx       # 12-column patient records table
+│   │   │   └── StatCard.jsx
+│   │   ├── pages/
+│   │   │   ├── OverviewPage.jsx       # Hospital KPIs, charts & clinical insights
+│   │   │   ├── AddPatientPage.jsx     # Subtask 2.1: Add patient form (all 12 fields)
+│   │   │   ├── UpdatePatientPage.jsx  # Subtask 2.2: Lookup & update by PatientID
+│   │   │   ├── DeptStatsPage.jsx      # Subtask 2.3: Department total cost & average stay
+│   │   │   ├── DeletePatientsPage.jsx # Subtask 2.4: Delete by City & Status with preview
+│   │   │   ├── LongStayPage.jsx       # Subtask 2.5: First 10 records with LengthOfStay > X
+│   │   │   ├── AvgCostPage.jsx        # Subtask 2.6: Department records where avg cost > X
+│   │   │   └── SummaryPage.jsx        # Subtask 2.7: Tabular summary across all departments
+│   │   ├── services/
+│   │   │   └── patientService.js      # Axios REST API client
+│   │   ├── utils/
+│   │   │   ├── departmentAnalytics.js # Client-side summary normalisation & rankings
+│   │   │   └── helper.js              # Currency, date, number formatters & lookup lists
+│   │   ├── App.jsx                    # Subtask 2.8: React Router application
+│   │   ├── index.css                  # Plain vanilla CSS stylesheet
+│   │   └── main.jsx                   # React DOM entry point
+│   ├── .env.example                   # Frontend environment template
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
 │
-├── .env.example                   # Frontend environment template
-├── index.html
-├── package.json
-├── vite.config.js
+├── docs/
+│   └── architecture.png               # System architecture diagram
+├── .gitignore
 └── README.md
 ```
+
+> **Design note:** the brief asks for the REST queries to be written in `server.js`, so every endpoint (Subtasks 1.5 – 1.11 and the supporting routes) is defined there. Shared helpers (`parseDate`, `exactInsensitive`, `isBlank`, `isNumeric`) live in `backend/config/conversion-helper.js`.
 
 ---
 
 ## Tech Stack
 
 - **Backend**: Node.js (ES Modules), Express 5, Mongoose 9, MongoDB / MongoDB Atlas, `csv-parse`, `cors`, `helmet`, `dotenv`
-- **Frontend**: React 19 (JavaScript / JSX), React Router v6 (`react-router-dom`), Axios, Recharts, Lucide React, Vanilla CSS
+- **Frontend**: React 19 (JavaScript / JSX), React Router v6 (`react-router-dom`), Axios, Recharts, Lucide React, Vite, Vanilla CSS
+- **Testing**: Node's built-in test runner (`node --test`) with `mongodb-memory-server`
 
 ---
 
@@ -85,7 +101,7 @@ All records follow the 12 columns from `UKHospitalData.csv`:
 | `Gender` | `String` | `Male`, `Female`, or `Other` |
 | `City` | `String` | Patient's UK city |
 | `Department` | `String` | Hospital department (e.g. `Cardiology`, `Oncology`) |
-| `AdmissionDate` | `Date` | Date admitted (accepts `DD/MM/YYYY` or `YYYY-MM-DD`) |
+| `AdmissionDate` | `Date` | Date admitted (accepts `DD/MM/YYYY` or `YYYY-MM-DD`; stored as UTC midnight) |
 | `Diagnosis` | `String` | Primary medical condition |
 | `DoctorAssigned` | `String` | Assigned consultant |
 | `Status` | `String` | `Admitted`, `Discharged`, or `Under Treatment` |
@@ -100,9 +116,16 @@ All records follow the 12 columns from `UKHospitalData.csv`:
 
 - **Node.js** v18 or higher
 - **MongoDB** running locally (`mongodb://127.0.0.1:27017/medtrack`) or a **MongoDB Atlas** connection URI
-- The coursework **`UKHospitalData.csv`** dataset file
+- The coursework dataset at `backend/data/UKHospitalData.csv`
 
-### 1. Backend Setup
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/olaolaide/MedTrack.git
+cd MedTrack
+```
+
+### 2. Backend setup
 
 ```bash
 cd backend
@@ -118,7 +141,7 @@ MONGO_URI=mongodb://127.0.0.1:27017/medtrack
 
 > If using MongoDB Atlas, replace `MONGO_URI` with your Atlas connection string.
 
-Import the CSV dataset into the `PatientData` MongoDB collection:
+Import the CSV dataset into the `PatientData` collection:
 
 ```bash
 npm run seed
@@ -132,17 +155,18 @@ npm start
 npm run server
 ```
 
-The backend API will run at `http://localhost:5000` (health check: `GET http://localhost:5000/api/health`).
+The API runs at `http://localhost:5000` (health check: `GET http://localhost:5000/api/health`).
 
-### 3. Frontend Setup
+### 3. Frontend setup
 
-From the project root directory:
+Open a **second terminal** from the repository root:
 
 ```bash
+cd frontend
 npm install
 ```
 
-Create a root `.env` file (optional if using defaults) based on `.env.example`:
+Create `frontend/.env` from `frontend/.env.example` (optional if you are using the defaults):
 
 ```env
 VITE_API_BASE_URL="http://localhost:5000/api"
@@ -154,13 +178,13 @@ Start the Vite development server:
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173` in your browser. The backend must be running first, or every page will show a connection error.
 
 ---
 
 ## How to Use MedTrack
 
-1. **Overview (`/`)** — View hospital-wide KPIs (total patients, average stay, total cost, average cost per patient), interactive Recharts visualizations (caseload donut chart, cost per department, average length of stay benchmark), and clinical insights.
+1. **Overview (`/`)** — View hospital-wide KPIs (total patients, average stay, total cost, average cost per patient), interactive Recharts visualisations (caseload donut chart, cost per department, average length of stay benchmark), and clinical insights.
 2. **Add Patient (`/add`)** — Enter patient details across all 12 fields and submit to store a new record in MongoDB (`PatientID` can be entered manually or left blank for automatic backend generation).
 3. **Update Patient (`/update`)** — Select a patient from the dropdown or enter a `PatientID` and click **Load Record**, modify any of the 11 clinical/billing fields, and save changes.
 4. **Delete Patients (`/delete`)** — Enter or choose a `City` and `Status`. A live preview table shows matching records and total count before confirming deletion.
@@ -210,32 +234,32 @@ Base URL: `http://localhost:5000/api`
 | **1.2** | Separate Mongoose Schema & Model file | `backend/models/Patient.js` (`patientSchema` & `Patient` model) |
 | **1.3** | Separate DB file importing model & connecting to MongoDB/Atlas | `backend/config/database.js` (imports `Patient` & runs `mongoose.connect`) |
 | **1.4** | Express `server.js` importing files from 1.2 & 1.3 | `backend/server.js` (imports `Patient` & `connectDB`/`disconnectDB`) |
-| **1.5** | `POST` endpoint to add all 12 fields | `POST /api/patients` → `addPatient` in `patientController.js` |
-| **1.6** | Separate `POST` endpoint to update single record by `PatientID` | `POST /api/patients/update` → `updatePatient` in `patientController.js` |
-| **1.7** | `POST` endpoint to delete records for a given `City` and `Status` | `POST /api/patients/delete` → `deletePatient` in `patientController.js` |
-| **1.8** | `GET` endpoint for total `TreatmentCost` & avg `LengthOfStay` by `Department` | `GET /api/stats/:department` → `getDepartmentStats` in `patientController.js` |
-| **1.9** | Endpoint returning first 10 records where `LengthOfStay > value` for selected `Department` | `GET /api/patients/long-stay` → `getLongStayPatients` in `patientController.js` |
-| **1.10** | Endpoint returning all records (all columns) where avg `TreatmentCost` for `Department` > value | `GET /api/patients/high-avg-cost` → `getPatientsByAverageCost` in `patientController.js` |
-| **1.11** | `GET` endpoint for patient count, avg `LengthOfStay`, & total `TreatmentCost` per `Department` | `GET /api/summary` → `getDepartmentSummary` in `patientController.js` |
+| **1.5** | `POST` endpoint to add all 12 fields | `POST /api/patients` in `backend/server.js` |
+| **1.6** | Separate `POST` endpoint to update single record by `PatientID` | `POST /api/patients/update` in `backend/server.js` |
+| **1.7** | `POST` endpoint to delete records for a given `City` and `Status` | `POST /api/patients/delete` in `backend/server.js` |
+| **1.8** | `GET` endpoint for total `TreatmentCost` & avg `LengthOfStay` by `Department` | `GET /api/stats/:department` in `backend/server.js` |
+| **1.9** | Endpoint returning first 10 records where `LengthOfStay > value` for selected `Department` | `GET /api/patients/long-stay` in `backend/server.js` |
+| **1.10** | Endpoint returning all records (all columns) where avg `TreatmentCost` for `Department` > value | `GET /api/patients/high-avg-cost` in `backend/server.js` |
+| **1.11** | `GET` endpoint for patient count, avg `LengthOfStay`, & total `TreatmentCost` per `Department` | `GET /api/summary` in `backend/server.js` |
 
 ### Sub Task 2: Frontend Application (React + Axios + Vanilla CSS)
 
 | Subtask | Requirement | Component / File |
 | --- | --- | --- |
-| **2.1** | Form UI for adding all 12 fields via Axios (Endpoint 1.5) | `src/pages/AddPatientPage.jsx` (`addPatient`) |
-| **2.2** | Form UI for updating a patient record by `PatientID` (Endpoint 1.6) | `src/pages/UpdatePatientPage.jsx` (`getPatientById`, `updatePatient`) |
-| **2.3** | UI showing total `TreatmentCost` & avg `LengthOfStay` for a `Department` (Endpoint 1.8) | `src/pages/DeptStatsPage.jsx` (`getDepartmentStats`) |
-| **2.4** | UI for deleting records by `City` and `Status` (Endpoint 1.7) | `src/pages/DeletePatientsPage.jsx` (`previewDelete`, `deletePatients`) |
-| **2.5** | UI displaying first 10 records where `LengthOfStay > value` for a selected `Department` (Endpoint 1.9) | `src/pages/LongStayPage.jsx` (`getLongStayPatients`) |
-| **2.6** | UI displaying all records where `Department` avg `TreatmentCost` > value (Endpoint 1.10) | `src/pages/AvgCostPage.jsx` (`getPatientsByAverageCost`) |
-| **2.7** | Tabular UI for patient count, avg stay, & total cost per `Department` (Endpoint 1.11) | `src/pages/SummaryPage.jsx` (`getDepartmentSummary`) |
-| **2.8** | React Router application integrating all components | `src/App.jsx` & `src/components/Layout.jsx` |
+| **2.1** | Form UI for adding all 12 fields via Axios (Endpoint 1.5) | `frontend/src/pages/AddPatientPage.jsx` (`addPatient`) |
+| **2.2** | Form UI for updating a patient record by `PatientID` (Endpoint 1.6) | `frontend/src/pages/UpdatePatientPage.jsx` (`getPatientById`, `updatePatient`) |
+| **2.3** | UI showing total `TreatmentCost` & avg `LengthOfStay` for a `Department` (Endpoint 1.8) | `frontend/src/pages/DeptStatsPage.jsx` (`getDepartmentStats`) |
+| **2.4** | UI for deleting records by `City` and `Status` (Endpoint 1.7) | `frontend/src/pages/DeletePatientsPage.jsx` (`previewDelete`, `deletePatients`) |
+| **2.5** | UI displaying first 10 records where `LengthOfStay > value` for a selected `Department` (Endpoint 1.9) | `frontend/src/pages/LongStayPage.jsx` (`getLongStayPatients`) |
+| **2.6** | UI displaying all records where `Department` avg `TreatmentCost` > value (Endpoint 1.10) | `frontend/src/pages/AvgCostPage.jsx` (`getPatientsByAverageCost`) |
+| **2.7** | Tabular UI for patient count, avg stay, & total cost per `Department` (Endpoint 1.11) | `frontend/src/pages/SummaryPage.jsx` (`getDepartmentSummary`) |
+| **2.8** | React Router application integrating all components | `frontend/src/App.jsx` & `frontend/src/components/Layout.jsx` |
 
 ---
 
 ## Testing & Verification
 
-### Backend Smoke Tests
+### Backend smoke tests
 
 Uses Node's built-in test runner (`node --test`) and `mongodb-memory-server` (or `TEST_MONGO_URI` if set) to verify every REST endpoint:
 
@@ -244,11 +268,10 @@ cd backend
 npm test
 ```
 
-### Frontend Build & Lint
-
-From the project root:
+### Frontend build & lint
 
 ```bash
+cd frontend
 npm run build
 npm run lint
 ```

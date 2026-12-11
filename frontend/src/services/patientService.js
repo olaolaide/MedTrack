@@ -1,60 +1,94 @@
+/**
+ * Axios REST API client for the Express backend (Subtasks 2.1 - 2.7).
+ */
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'http://localhost:5000/api',
-    headers: {
-        'Content-Type': 'application/json'
-    }
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
 });
 
-// 2.1 Add Patient
-export const addPatient = (patientData) =>
-    api.post('/patients', patientData);
+// 2.1 Add Patient (Backend auto-generates PatientID if left empty)
+export const addPatient = async (patientData) => {
+  const {data} = await api.post('/patients', patientData);
+  return data.data ?? data;
+};
+
+// Supporting endpoint: Preview next backend-generated PatientID
+export const getNextPatientId = async () => {
+  const {data} = await api.get('/patients/next-id');
+  return data.nextPatientId;
+};
+
+// Supporting endpoint: Get all patients
+export const getAllPatients = async () => {
+  const {data} = await api.get('/patients');
+  return data.data ?? data;
+};
 
 // 2.2 Update Patient
-export const updatePatient = (patientData) =>
-    api.post('/patients/update', patientData);
+export const updatePatient = async (patientData) => {
+  const {data} = await api.post('/patients/update', patientData);
+  return data.data ?? data;
+};
 
 // Supporting endpoint: Get patient by ID
-export const getPatientById = (patientID) =>
-    api.get(`/patients/${encodeURIComponent(patientID)}`);
+export const getPatientById = async (patientID) => {
+  const {data} = await api.get(`/patients/${encodeURIComponent(patientID)}`);
+  return data.data ?? data;
+};
 
 // 2.3 Department Statistics
-export const getDepartmentStats = (department) =>
-    api.get(`/stats/${encodeURIComponent(department)}`);
+export const getDepartmentStats = async (department) => {
+  const {data} = await api.get(`/stats/${encodeURIComponent(department)}`);
+  return data.data ?? data;
+};
 
 // Supporting endpoint: Delete preview
-export const previewDelete = (city, status) =>
-    api.get('/patients/preview', {
-        params: {city, status}
-    });
+export const previewDelete = async (city, status) => {
+  const {data} = await api.get('/patients/preview', {
+    params: {city, status},
+  });
+  return data;
+};
 
 // 2.4 Delete Patients by City and Status
-export const deletePatients = (city, status) =>
-    api.post('/patients/delete', {city, status});
+export const deletePatients = async (city, status) => {
+  const {data} = await api.post('/patients/delete', {
+    City: city,
+    Status: status,
+  });
+  return data;
+};
 
 // 2.5 First 10 Patients with LengthOfStay > value
-export const getLongStayPatients = (department, minStay) =>
-    api.get('/patients/long-stay', {
-        params: {
-            department,
-            minStay
-        }
-    });
+export const getLongStayPatients = async (department, minStay) => {
+  const {data} = await api.get('/patients/long-stay', {
+    params: {
+      department,
+      minStay,
+    },
+  });
+  return data.data ?? data;
+};
 
 // 2.6 Average Treatment Cost Condition
-export const getPatientsByAverageCost = (department, minAverageCost) =>
-    api.get('/patients/high-avg-cost', {
-        params: {
-            department,
-            minAverageCost
-        }
-    });
+export const getPatientsByAverageCost = async (department, minAverageCost) => {
+  const {data} = await api.get('/patients/high-avg-cost', {
+    params: {
+      department,
+      minAverageCost,
+    },
+  });
+  return data;
+};
 
 // 2.7 Department Summary
 export const getDepartmentSummary = async () => {
-    const {data} = await api.get('/summary');
-    return data.data;
+  const {data} = await api.get('/summary');
+  return data.data;
 };
 
 export default api;
